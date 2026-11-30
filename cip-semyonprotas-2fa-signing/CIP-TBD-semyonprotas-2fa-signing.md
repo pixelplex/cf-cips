@@ -200,9 +200,12 @@ Enrollment consists of these steps, in this order:
    - the user key, as proof of ownership;
    - the co-signer key, as proof of ownership. The co-signer signs only this
      exact topology transaction, after it has checked the mapping and the
-     user has passed a second-factor challenge.
-5. **Registry.** Once the new mapping is effective, the co-signer creates
-   its registry entry and publishes it, and the wallet stores it (see
+     user has passed a second-factor challenge. It takes the user key from
+     this mapping and registers it for the checks in
+     [Transaction signing](#transaction-signing).
+5. **Registry.** When it signs in step 4, the co-signer creates its registry
+   entry and publishes it to the public registry, which accepts it once the
+   new mapping is effective. The wallet stores the entry (see
    [Co-signer registry](#co-signer-registry)).
 6. **Cold storage.** The wallet moves the recovery key to cold storage, with
    the registry entry in the backup, as described in
@@ -232,9 +235,10 @@ case the recovery key never signs a Daml transaction.
      and with `party_signing_keys` set to the user key and the co-signer key
      with `threshold = 2`. It is signed by the recovery key, the user key,
      the co-signer key, and the hosting participant (the participant adds
-     its signature during allocation).
-4. The co-signer creates its registry entry and publishes it, and the
-   wallet stores it.
+     its signature during allocation). As in enrollment of an existing
+     party, the co-signer registers the user key from this mapping.
+4. The co-signer creates its registry entry when it signs and publishes it
+   to the public registry. The wallet stores it.
 5. The wallet moves the recovery key to cold storage right away, with the
    registry entry in the backup (see [Recovery key](#recovery-key)).
 
@@ -422,11 +426,11 @@ keys) are base64-encoded.
 | `createCoSignerKey` | wallet → co-signer | party ID. Returns the co-signer public key and its fingerprint. |
 | `requestCoSignature` | wallet → co-signer | party ID, prepared transaction, hashing scheme version, user signature. Returns a request ID, the transaction summary, the challenge method and the expiry time. |
 | `submitSecondFactor` | wallet → co-signer | request ID, code. Returns the co-signer signature or an error. |
-| `requestTopologyCoSignature` | wallet → co-signer | party ID, serialized topology transaction. Used in enrollment step 4 and when the co-signer key is replaced. Followed by `submitSecondFactor`. |
+| `requestTopologyCoSignature` | wallet → co-signer | party ID, serialized topology transaction. Used in enrollment step 4 and when the co-signer key is replaced. Followed by `submitSecondFactor`. The co-signer refuses a mapping that changes a user key it has already registered; that change goes through `replaceUserKey`. |
 | `replaceUserKey` | wallet → co-signer | party ID, the signed topology transaction that replaces the user key. The co-signer registers the new user key for its checks. |
 | `resetSecondFactor` | wallet → co-signer | party ID, new method and its details, recovery public key, signature by the recovery key over the request. Replaces all enrolled methods after the user lost them. The new method is verified with `verifyFactor`. |
 | `handover` | wallet → old co-signer | party ID, recovery public key, the signed topology transaction that replaces this co-signer's key. The co-signer deletes its key, registry entry and second-factor data. |
-| `revoke` | wallet → co-signer | party ID. The co-signer stops signing for the party for good and removes its registry entry. Requires a second-factor challenge. |
+| `revoke` | wallet → co-signer | party ID. The co-signer stops signing for the party for good and stops serving its registry entry. Requires a second-factor challenge. |
 
 `revoke` changes nothing in the topology. With a threshold of 2, the party cannot sign any Daml transaction after `revoke`
 until the recovery key replaces the co-signer key (see
@@ -501,9 +505,13 @@ reached, for example after the user restores the party in another wallet.
   Scheme ([RFC 8785](https://www.rfc-editor.org/rfc/rfc8785)) encoding of
   the other fields. The prefix keeps it from being read as a transaction
   hash.
-- The co-signer MUST create an entry once its key is in the party's
-  `party_signing_keys`, and MUST stop serving it after `revoke` or after the
-  key is replaced.
+- The co-signer MUST create the entry when it signs the topology transaction
+  that adds its key to `party_signing_keys`. It cannot see when that
+  transaction becomes effective, so it keeps publishing the entry to the
+  public registry until the registry accepts it (see
+  [Public registry](#public-registry)).
+- The co-signer MUST stop serving the entry after `revoke` or after its key
+  is replaced.
 
 #### Verification
 
@@ -519,31 +527,41 @@ If several valid entries exist for the same key, the one with the highest
 an entry on cannot forge one, because only the co-signer key can sign it.
 They can only withhold it.
 
-#### Sources
+#### Public registry
 
-A wallet looks for an entry in these sources, in this order:
+The network has one public registry of co-signer entries. Who runs it and
+at which address is an open question (see [Open questions](#open-questions)).
+It is an HTTPS service with two methods:
+
+- `PUT /entries`: a co-signer publishes an entry. The registry MUST verify
+  it as in [Verification](#verification) before it stores it, and keeps
+  only the highest `version` per key. Until the co-signer key is in the
+  party's effective topology, the registry refuses the entry;
+- `GET /entries/<party ID>`: returns the stored entries of the party.
+
+A co-signer MUST publish each of its entries to the public registry. A
+wallet MUST look for the co-signer there first. The registry finds the
+co-signer from the party ID alone.
+
+The registry SHOULD drop an entry once its key is no longer in the party's
+topology. After `revoke` the key is still in the topology, so the registry
+may still return the entry. The co-signer then refuses every request for
+the party, and the wallet offers the user to move to another co-signer.
+
+#### Other sources
+
+If the public registry is down or does not return a valid entry, the wallet
+looks in these sources, in this order:
 
 1. **Wallet storage and backup.** At enrollment and after each move to
    another co-signer, the wallet MUST store the entry and MUST include it
-   in the recovery backup (see [Recovery key](#recovery-key)). This is the
-   main way to find the co-signer after a restore.
+   in the recovery backup (see [Recovery key](#recovery-key)).
 2. **Provider address.** A co-signer SHOULD serve its entries at
    `https://<provider domain>/.well-known/canton-2fa/<party ID>`. A wallet
    that knows the provider's domain, for example because the user enters
    it, can fetch the entry from there.
 3. **Manual import.** The wallet MUST accept an entry given to it directly,
    as a file, a QR code or pasted text.
-4. **Public registries.** A wallet MAY query one or more public registries.
-   A public registry is an HTTPS service with two methods:
-   - `PUT /entries`: a co-signer publishes an entry. The registry MUST
-     verify it as above before it stores it, and keeps only the highest
-     `version` per key;
-   - `GET /entries/<party ID>`: returns the stored entries of the party.
-
-   This CIP does not say who runs public registries. A co-signer SHOULD
-   publish its entries to at least one. Public registries are the only
-   source that finds the co-signer from the party ID alone, without a
-   backup and without knowing the provider.
 
 If no source gives a valid entry, the co-signer cannot be found. The user
 can still move to another co-signer with the recovery key (see
@@ -758,9 +776,13 @@ be brute-forced offline in milliseconds.
 ## Reference implementation
 
 A proof of concept runs on Canton 3.6.3 over the gRPC Ledger API and Admin
-API only, with all keys held outside Canton. Its co-signer has no access to
-any participant: it receives the serialized prepared transaction, the
-hashing scheme version and the user signature. All 26 cases pass:
+API only, with all keys held outside Canton. Its co-signers have no access
+to any participant: they receive the serialized prepared transaction, the
+hashing scheme version and the user signature, and learn the party's keys
+only from topology transactions. All 66 cases pass.
+
+The first set, with the co-signer as a library, covers the topology and the
+network checks:
 
 - an existing self-signed party is enrolled: root certificate, then a
   `PartyToParticipant` with the user key and the co-signer key, threshold 2;
@@ -786,10 +808,36 @@ hashing scheme version and the user signature. All 26 cases pass:
   `getTime` is rejected (`NOT_SEQUENCED_TIMEOUT`), and so is a transfer whose
   `max_record_time` has passed (`LOCAL_VERDICT_MAX_RECORD_TIME_EXCEEDED`).
 
-Not covered: enrollment of a new party with two-factor signing from the
-start, the SMS and email methods, the co-signer interface over a network
-transport, and token-standard decoding of summaries. The proof of concept
-will be published with the next revision of this draft.
+The second set runs two co-signers and the public registry as separate
+services, with the co-signer interface as JSON-RPC over HTTP:
+
+- a new party is onboarded with `AllocateExternalParty`: a root
+  certificate and a `PartyToParticipant` with the user key and the
+  co-signer key, threshold 2. The co-signer computes the topology
+  transaction hash itself, and it equals the participant's hash;
+- registry entries from the public registry, the provider address and a
+  manual import pass verification. An entry with a changed endpoint, an
+  entry checked for another party, and an entry signed by a key outside the
+  topology fail, and the registry refuses to store the last one. After an
+  endpoint change, the entry with the higher version wins;
+- `resetSecondFactor` signed by the recovery key replaces the authenticator.
+  The same request sent again, an expired request, a request valid for one
+  hour, a request signed by the user key and a request made for another
+  co-signer are refused;
+- `replaceUserKey` accepts a transaction signed by the recovery key and
+  refuses one signed by the old user key, and refuses the enrollment
+  transaction sent again (outdated serial);
+- the party moves to a second co-signer while the first one is stopped.
+  After the move, `handover` with a transaction that keeps the first
+  co-signer's key is refused, and `handover` with the move transaction
+  deletes the party at the first co-signer;
+- after `revoke`, the party cannot sign until the recovery key moves it to
+  another co-signer key, and then signs again.
+
+Not covered: the SMS and email methods, HTTPS and a real KMS, more than one
+synchronizer, token-standard decoding of summaries, and interoperability
+between independent wallet and co-signer implementations. The proof of
+concept will be published with the next revision of this draft.
 
 ## Future updates
 
@@ -802,3 +850,14 @@ here. Changes to the co-signer interface follow the rules in
 One candidate is WebAuthn (FIDO2 security keys and passkeys) as a second
 factor. It resists phishing, and its challenge can carry the transaction
 hash, so the approval is bound to one transaction.
+
+## Open questions
+
+- **Public registry operator.** Who runs the public registry, and how the
+  CIP points to its address. Options:
+  - the Canton Foundation runs it, and its address is published in the CIP
+    repository;
+  - the Super Validators run it next to Scan, with a copy at each of them,
+    so that no single operator can withhold entries;
+  - PixelPlex runs it at the start, and a later revision of this CIP moves
+    it to another operator.
