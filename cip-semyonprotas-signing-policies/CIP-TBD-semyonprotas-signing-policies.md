@@ -240,6 +240,11 @@ as admin or registrar. It still runs the trusted code, and that code checks
 that the instrument and the input holdings belong to the parties named in
 the contract. Holdings of other admins cannot be moved through it.
 
+Display metadata such as Clear Signing descriptors
+([CIP draft, PR #299](https://github.com/canton-foundation/cips/pull/299))
+MUST NOT be used for the policy check. They affect only the summary shown to
+the user.
+
 ### Rules
 
 #### Address list
