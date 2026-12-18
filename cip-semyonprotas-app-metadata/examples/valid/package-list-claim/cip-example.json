@@ -1,0 +1,5 @@
+{
+  "repository": "https://github.com/example-app/package-lists.git",
+  "branch": "main",
+  "path": "mainnet/package-list.json"
+}

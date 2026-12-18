@@ -1,0 +1,142 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Package List File",
+  "type": "object",
+  "definitions": {
+    "list": {
+      "type": "object",
+      "properties": {
+        "subject": {
+          "type": "string",
+          "minLength": 1
+        },
+        "valid_from": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "uniqueItems": true
+        },
+        "packages_from": {
+          "type": "object",
+          "properties": {
+            "party": {
+              "type": "string",
+              "pattern": "^.+::1220[0-9a-f]{64}$"
+            },
+            "subject": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "party"
+          ],
+          "additionalProperties": false
+        },
+        "upgrade_notes_url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        }
+      },
+      "required": [
+        "packages"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "packages": {
+            "maxItems": 0
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "packages_from"
+        ]
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "dar_source": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "oci_repository": {
+              "type": "string",
+              "pattern": "^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9._-]+)+$"
+            }
+          },
+          "required": [
+            "oci_repository"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "url_template": {
+              "type": "string",
+              "pattern": "^https://[^{}]*\\{packageId\\}[^{}]*$"
+            }
+          },
+          "required": [
+            "url_template"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "docs_url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "security_contact": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^(mailto:|https://)"
+    },
+    "lists": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/list"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "lists"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "lists": {
+        "contains": {
+          "properties": {
+            "packages": {
+              "minItems": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "dar_source"
+    ]
+  }
+}

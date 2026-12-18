@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "dar_source": {
+    "oci_repository": "registry.example.com/example-app/dars"
+  },
+  "docs_url": "https://docs.example-app.com/integration",
+  "security_contact": "mailto:security@example-app.com",
+  "lists": [
+    {
+      "packages": [
+        "c208d7ead1e4e9b610fc2054d0bf00716144ad444011bce0b02dcd6cd0cb8a23",
+        "5a58024e2cc488ca9e0c952ec7ef41da3a1ed0a78ba23bacd819e5b30afb5546"
+      ]
+    },
+    {
+      "valid_from": "2026-04-01T00:00:00Z",
+      "packages": [
+        "91eb1f7fb8b3f417368fd592c454b010a6ee83938589319cfe113427a6c9efc2",
+        "5a58024e2cc488ca9e0c952ec7ef41da3a1ed0a78ba23bacd819e5b30afb5546"
+      ],
+      "upgrade_notes_url": "https://docs.example-app.com/upgrades/2026-04"
+    },
+    {
+      "subject": "USDX",
+      "packages": [],
+      "packages_from": {
+        "party": "registry-provider::1220aac0502ffc169efe6958f269a677b521416573b04682e84cec6d7146cbaea84c",
+        "subject": "registry-v1"
+      }
+    }
+  ]
+}

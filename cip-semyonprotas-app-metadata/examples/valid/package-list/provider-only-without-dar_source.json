@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0",
+  "lists": [
+    {
+      "packages": [],
+      "packages_from": {
+        "party": "registry-provider::1220aac0502ffc169efe6958f269a677b521416573b04682e84cec6d7146cbaea84c"
+      }
+    }
+  ]
+}

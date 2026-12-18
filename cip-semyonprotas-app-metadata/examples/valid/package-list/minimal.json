@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "dar_source": {
+    "oci_repository": "registry.example.com/example-app/dars"
+  },
+  "lists": [
+    {
+      "packages": [
+        "c208d7ead1e4e9b610fc2054d0bf00716144ad444011bce0b02dcd6cd0cb8a23"
+      ]
+    }
+  ]
+}

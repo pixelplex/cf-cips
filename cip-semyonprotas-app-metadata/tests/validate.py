@@ -24,13 +24,11 @@ CIP_TEXT = next(ROOT.glob("*.md"))
 
 # Section heading in the CIP text -> schema that its JSON example follows.
 TEXT_EXAMPLES = {
-    "Package Metadata Format": "metadata",
-    "Build Configuration Format": "build-config",
-    "Package Audit Reports": "audit-reports",
-    "Vetting States Format": "vetting-state",
-    "Audit Report Format": "audit-report",
-    "Security Auditor Index File": "auditor-index",
-    "Key Publication": "keys",
+    "Package List Claim": "package-list-claim",
+    "Package List File": "package-list",
+    "Auditor Claim": "auditor-claim",
+    "Attestation Document": "audit-attestation",
+    "Revoking an Attestation": "attestation-revocation",
 }
 
 # date-time, uri and email are only enforced when the format extras are installed.

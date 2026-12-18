@@ -1,0 +1,7 @@
+{
+  "schema_version": "1.0",
+  "revoked": {
+    "date": "2026-04-01T00:00:00Z",
+    "reason": "A critical finding was found after the attestation was published"
+  }
+}

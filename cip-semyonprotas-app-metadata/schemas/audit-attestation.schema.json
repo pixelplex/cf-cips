@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Security Audit Attestation",
+  "title": "Audit Attestation Document",
   "type": "object",
   "definitions": {
     "hex64": {
@@ -33,62 +33,11 @@
       "type": "string",
       "pattern": "^1\\.[0-9]+$"
     },
-    "attestation_id": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    "package_id": {
+      "$ref": "#/definitions/hex64"
     },
-    "auditor": {
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string"
-        },
-        "domain": {
-          "type": "string"
-        },
-        "repository_url": {
-          "type": "string",
-          "format": "uri"
-        },
-        "key_id": {
-          "type": "string",
-          "pattern": "^SHA256:[A-Za-z0-9+/]{43}$"
-        }
-      },
-      "required": [
-        "name",
-        "repository_url",
-        "key_id"
-      ],
-      "additionalProperties": false
-    },
-    "package": {
-      "type": "object",
-      "properties": {
-        "package_name": {
-          "type": "string"
-        },
-        "package_version": {
-          "type": "string"
-        },
-        "package_id": {
-          "$ref": "#/definitions/hex64"
-        },
-        "dar_sha256": {
-          "$ref": "#/definitions/hex64"
-        },
-        "app_provider": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "package_name",
-        "package_version",
-        "package_id",
-        "dar_sha256",
-        "app_provider"
-      ],
-      "additionalProperties": false
+    "dar_sha256": {
+      "$ref": "#/definitions/hex64"
     },
     "audit_type": {
       "type": "string",
@@ -100,16 +49,15 @@
     "previous_audit": {
       "type": "object",
       "properties": {
-        "attestation_id": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
-        },
         "package_id": {
           "$ref": "#/definitions/hex64"
+        },
+        "auditor": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
-        "attestation_id",
         "package_id"
       ],
       "additionalProperties": false
@@ -130,6 +78,23 @@
         },
         "revision": {
           "type": "string"
+        },
+        "build_verifier": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "required": [
+            "name",
+            "url"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -167,12 +132,6 @@
       "items": {
         "type": "object",
         "properties": {
-          "package_name": {
-            "type": "string"
-          },
-          "package_version": {
-            "type": "string"
-          },
           "package_id": {
             "$ref": "#/definitions/hex64"
           },
@@ -378,9 +337,7 @@
   },
   "required": [
     "schema_version",
-    "attestation_id",
-    "auditor",
-    "package",
+    "package_id",
     "audit_type",
     "audit_completion_date",
     "scope",

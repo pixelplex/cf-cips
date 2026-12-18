@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/security-auditor/attestations.git",
+  "branch": "main",
+  "path": "attestations",
+  "keys": [
+    "SHA256:C6FIt66XCLAjeRLd/zlknk05Sjg8YLjPupNQiean5+o"
+  ]
+}
