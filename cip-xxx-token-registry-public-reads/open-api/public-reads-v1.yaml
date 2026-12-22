@@ -6,17 +6,19 @@ info:
   description: |
     Implemented by token registries for the purpose of serving, without
     authentication, the position of one party in one instrument, the net
-    changes of that party's balance per update, and the transfers into and out
-    of that party's accounts.
+    changes of that party's balance per update, the transfers into and out
+    of that party's accounts, and, if the issuer chooses, the list of holders
+    and the transfers of all accounts of the instrument.
 
     Each read is served for an instrument only while the `supportedApis` map of
     `GET /registry/metadata/v1/instruments/{instrumentId}` contains its key:
     `cip-XXXX-public-reads-positions-v1`,
-    `cip-XXXX-public-reads-balance-changes-v1`, or
-    `cip-XXXX-public-reads-events-v1`. The value of each key is the minor part
+    `cip-XXXX-public-reads-balance-changes-v1`,
+    `cip-XXXX-public-reads-events-v1`, `cip-XXXX-public-reads-holders-v1`, or
+    `cip-XXXX-public-reads-activity-v1`. The value of each key is the minor part
     of `info.version`.
 
-    The CIP "Token Registry Public Reads" defines the listing rules, how the
+    The CIP "Token Statistics and Public Reads" defines the listing rules, how the
     responses are derived, and the common, privacy, and security rules. Where
     this definition and that text conflict, the text applies.
 
@@ -294,8 +296,6 @@ paths:
         log. Served while the instrument lists the key
         `cip-XXXX-public-reads-events-v1`.
 
-        A `party` equal to the instrument admin is a `bad-request`.
-
         Ordered by `recordTime` descending, then by `updateId` ascending,
         compared by Unicode code point, and by `logIndex` and `sideIndex`
         ascending.
@@ -391,6 +391,131 @@ paths:
         "503":
           $ref: "#/components/responses/503"
 
+  /registry/public-reads/v1/instruments/{instrumentId}/holders:
+    get:
+      operationId: "listHolders"
+      description: |
+        List the regular accounts of the instrument with a positive balance at `asOf`, other than
+        those of the instrument admin, with their balances. Served while the instrument lists the
+        key `cip-XXXX-public-reads-holders-v1`.
+
+        Ordered by the `owner`, `provider`, and `id` of `account` ascending, compared by Unicode
+        code point, with `null` first. Each page reflects its own `asOf`, so an account that holds
+        the instrument throughout the reading appears exactly once, with its balance at the
+        `asOf` of its page. Clients that want the largest holders sort the list themselves.
+
+        Clients read the list whole, so servers SHOULD serve its pages from a cache and send
+        `Cache-Control` with a `max-age`.
+      parameters:
+        - $ref: "#/components/parameters/instrumentId"
+        - $ref: "#/components/parameters/pageSize"
+        - $ref: "#/components/parameters/historyPageToken"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListHoldersResponse"
+              examples:
+                holders:
+                  summary: "Alice holds 14 EXUSD, 4 of them locked, and Bob holds 5."
+                  value:
+                    asOf: "2026-11-23T10:15:30.123456Z"
+                    incomplete: false
+                    holders:
+                      - account:
+                          owner: "alice::1220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                          provider: null
+                          id: ""
+                        total: "14.0"
+                        locked: "4.0"
+                        changedAt: "2026-11-23T10:02:11.000001Z"
+                      - account:
+                          owner: "bob::1220bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                          provider: null
+                          id: ""
+                        total: "5.0"
+                        locked: "0.0"
+                        changedAt: "2026-11-23T10:02:11.000001Z"
+        "400":
+          $ref: "#/components/responses/400"
+        "404":
+          $ref: "#/components/responses/404"
+        "429":
+          $ref: "#/components/responses/429"
+        "500":
+          $ref: "#/components/responses/500"
+        "503":
+          $ref: "#/components/responses/503"
+
+  /registry/public-reads/v1/instruments/{instrumentId}/activity:
+    get:
+      operationId: "listActivity"
+      description: |
+        List the events of every regular account of the instrument other than those of the
+        instrument admin, with the fields, identity, and order of the events read. A leg between
+        two regular accounts is two entries, one per side. Served while the instrument lists the
+        key `cip-XXXX-public-reads-activity-v1`.
+
+        Clients read the activity whole, so servers SHOULD serve its pages from a cache and send
+        `Cache-Control` with a `max-age`.
+      parameters:
+        - $ref: "#/components/parameters/instrumentId"
+        - $ref: "#/components/parameters/pageSize"
+        - $ref: "#/components/parameters/historyPageToken"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListHolderEventsResponse"
+              examples:
+                transfer:
+                  summary: "Both sides of Alice's transfer of 5 EXUSD to Bob, requested with pageSize=2"
+                  value:
+                    asOf: "2026-11-23T10:15:30.123456Z"
+                    historyStart: "2026-01-01T00:00:00Z"
+                    events:
+                      - kind: "transfer"
+                        updateId: "1220f3a9c0…"
+                        logIndex: 0
+                        sideIndex: 0
+                        legId: ""
+                        direction: "sent"
+                        counterparty: "bob::1220bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                        account:
+                          owner: "alice::1220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                          provider: null
+                          id: ""
+                        amount: "5.0"
+                        recordTime: "2026-11-23T10:02:11.000001Z"
+                      - kind: "transfer"
+                        updateId: "1220f3a9c0…"
+                        logIndex: 1
+                        sideIndex: 0
+                        legId: ""
+                        direction: "received"
+                        counterparty: "alice::1220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                        account:
+                          owner: "bob::1220bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                          provider: null
+                          id: ""
+                        amount: "5.0"
+                        recordTime: "2026-11-23T10:02:11.000001Z"
+                    nextPageToken: "YWN0LTEyMjBmM2E5…"
+        "400":
+          $ref: "#/components/responses/400"
+        "404":
+          $ref: "#/components/responses/404"
+        "429":
+          $ref: "#/components/responses/429"
+        "500":
+          $ref: "#/components/responses/500"
+        "503":
+          $ref: "#/components/responses/503"
+
 components:
   parameters:
     instrumentId:
@@ -407,7 +532,7 @@ components:
       name: party
       description: |
         The party id of the party whose data is requested, of the form `<hint>::<fingerprint>`.
-        A malformed party id is a `bad-request`.
+        A malformed party id, and the party id of the instrument admin, are a `bad-request`.
       in: query
       required: true
       schema:
@@ -493,7 +618,7 @@ components:
     "400":
       description: |
         bad request. The `error` field distinguishes two cases:
-        * `bad-request`: a required parameter is missing, a value is not allowed, or two parameters exclude each other, including values that this definition rules out, such as `pageSize=0`.
+        * `bad-request`: a required parameter is missing, a value is not allowed, or two parameters exclude each other, including values that this definition rules out, such as `pageSize=0` or a `party` equal to the instrument admin.
         * `invalid-page-token`: the `pageToken` is malformed, or the server does not accept it. The client restarts the read without `pageToken`.
       content:
         application/json:
@@ -590,12 +715,15 @@ components:
         total:
           description: "Decimal encoded sum of the view `amount` over the holdings in the selected accounts. Equal to `unlocked` plus `locked`. Only on the first page, requested without `pageToken`."
           type: string
+          pattern: '^-?\d+\.(0|\d*[1-9])$'
         unlocked:
           description: "Decimal encoded sum over the holdings in the selected accounts whose view has no `lock`. Only on the first page."
           type: string
+          pattern: '^-?\d+\.(0|\d*[1-9])$'
         locked:
           description: "Decimal encoded sum over the holdings in the selected accounts whose view has a `lock`, expired or not. Only on the first page."
           type: string
+          pattern: '^-?\d+\.(0|\d*[1-9])$'
         holdings:
           description: |
             The holdings in the selected accounts that match the `lock` parameter, ordered by
@@ -775,11 +903,11 @@ components:
         ]
 
     EventAccount:
-      description: "The account of the queried party that a balance change or an event refers to."
+      description: "The account that a balance change or an event refers to; in the reads by party, an account of the queried party."
       type: object
       properties:
         owner:
-          description: "The party id of the owner of the account; i.e., the queried party."
+          description: "The party id of the owner of the account; in the reads by party, the queried party."
           type: string
         provider:
           description: "The party id of the provider of the account. Null if the account has no provider."
@@ -849,6 +977,62 @@ components:
           "values",
         ]
 
+    ListHoldersResponse:
+      type: object
+      properties:
+        asOf:
+          description: "The record time on the Global Synchronizer up to which the server has ingested. Each page carries its own value."
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$'
+        incomplete:
+          description: |
+            True when the view failed for an active contract that implements `HoldingV1` or
+            `HoldingV2` and is signed by the instrument admin. A failed view carries no account or
+            instrument id, so the server leaves that contract out without knowing whose holding it is.
+          type: boolean
+        holders:
+          type: array
+          items:
+            $ref: "#/components/schemas/HolderEntry"
+        nextPageToken:
+          type: string
+          description: "The token for the next page. Absent if there are no further holders."
+      required:
+        [
+          "asOf",
+          "incomplete",
+          "holders",
+        ]
+
+    HolderEntry:
+      description: "One regular account with a positive balance."
+      type: object
+      properties:
+        account:
+          $ref: "#/components/schemas/EventAccount"
+        total:
+          description: "Decimal encoded sum of the view `amount` over the holdings in the account."
+          type: string
+          pattern: '^-?\d+\.(0|\d*[1-9])$'
+        locked:
+          description: "Decimal encoded sum over the holdings in the account whose view has a `lock`, expired or not."
+          type: string
+          pattern: '^-?\d+\.(0|\d*[1-9])$'
+        changedAt:
+          description: |
+            The record time of the latest update at or before `asOf` that created, archived,
+            assigned, or unassigned a holding in the account, with the same fallback as in the
+            holder position.
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$'
+      required:
+        [
+          "account",
+          "total",
+          "locked",
+          "changedAt",
+        ]
+
     ListBalanceChangesResponse:
       type: object
       properties:
@@ -891,6 +1075,7 @@ components:
             that the update created or assigned, minus the sum of those that it archived or
             unassigned. Never zero. Negative when the balance went down.
           type: string
+          pattern: '^-?\d+\.(0|\d*[1-9])$'
       required:
         [
           "updateId",
@@ -937,8 +1122,9 @@ components:
 
     HolderEvent:
       description: |
-        An entry in the events of the queried party. This version defines one kind, `transfer`: one
-        side of a transfer leg that moved an amount into or out of an account of the queried party.
+        An entry in the events of the queried party, or of the instrument in the activity read. This
+        version defines one kind, `transfer`: one side of a transfer leg that moved an amount into or
+        out of `account`.
         For kind `transfer`, `logIndex`, `sideIndex`, `legId`, `direction`, `account`, and `amount` are required
         as well, exactly one of `counterparty` and `otherAccountId` is present, and (`updateId`,
         `logIndex`, `sideIndex`) identify the event. Later kinds define their own fields and identity.
